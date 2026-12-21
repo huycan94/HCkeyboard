@@ -68,6 +68,8 @@ import org.fcitx.fcitx5.android.input.wm.InputWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.fcitx.fcitx5.android.utils.AppUtil
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
+import android.widget.Toast
+import org.fcitx.fcitx5.android.utils.OnlineTranslator
 import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.must
 import splitties.bitflags.hasFlag
@@ -302,6 +304,38 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 }
                 clipboardButton.setOnClickListener {
                     windowManager.attachWindow(ClipboardWindow())
+                }
+                translateButton.apply {
+                    setOnClickListener {
+                        val ic = service.currentInputConnection
+                        val selected = ic?.getSelectedText(0)?.toString()?.trim()
+                        val sourceText = if (!selected.isNullOrEmpty()) {
+                            selected
+                        } else {
+                            ClipboardManager.lastEntry?.text?.trim().orEmpty()
+                        }
+                        if (sourceText.isEmpty()) {
+                            Toast.makeText(context, "Chon chu hoac copy de dich", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        val target = OnlineTranslator.getTargetLang(context)
+                        service.lifecycleScope.launch {
+                            try {
+                                val result = OnlineTranslator.translate(sourceText, target)
+                                if (result.isNotEmpty()) {
+                                    service.commitText(result)
+                                    Toast.makeText(context, "Dich -> ${OnlineTranslator.getTargetLabel(target)}", Toast.LENGTH_SHORT).show()
+                                }
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Loi dich mang", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    setOnLongClickListener {
+                        val next = OnlineTranslator.cycleTargetLang(context)
+                        Toast.makeText(context, "Ngon ngu dich: ${next.second}", Toast.LENGTH_SHORT).show()
+                        true
+                    }
                 }
                 moreButton.setOnClickListener {
                     windowManager.attachWindow(StatusAreaWindow())
